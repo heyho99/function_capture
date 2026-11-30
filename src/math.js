@@ -24,7 +24,7 @@ export function normalize(raw) {
   return s;
 }
 
-function tokenize(s) {
+function tokenize(s, vars) {
   const out = [];
   let i = 0;
   while (i < s.length) {
@@ -38,9 +38,13 @@ function tokenize(s) {
       i = j;
     } else if (/[a-z]/.test(c)) {
       const nm = NAMES.find((n) => s.startsWith(n, i));
-      if (!nm) throw new Error('ident');
-      out.push({ t: nm === 'x' ? 'x' : nm === 'pi' || nm === 'e' ? 'const' : 'fn', v: nm });
-      i += nm.length;
+      if (nm) {
+        out.push({ t: nm === 'x' ? 'x' : nm === 'pi' || nm === 'e' ? 'const' : 'fn', v: nm });
+        i += nm.length;
+      } else if (vars) {
+        out.push({ t: 'var', v: c }); // 1文字の変数・パラメータ(y, t, a, b…)
+        i++;
+      } else throw new Error('ident');
     } else if ('+-*/^()'.includes(c)) {
       out.push({ t: 'op', v: c });
       i++;
@@ -49,14 +53,15 @@ function tokenize(s) {
   return out;
 }
 
-export function parse(str) {
-  const tk = tokenize(str);
+/** vars=true なら x 以外の1文字(y, t, パラメータ)も変数として受け付ける */
+export function parse(str, { vars = false } = {}) {
+  const tk = tokenize(str, vars);
   let p = 0;
   const peek = () => tk[p];
   const isOp = (v) => tk[p] && tk[p].t === 'op' && tk[p].v === v;
   const startsAtom = () => {
     const t = tk[p];
-    return t && (t.t === 'num' || t.t === 'x' || t.t === 'const' || t.t === 'fn' || (t.t === 'op' && t.v === '('));
+    return t && (t.t === 'num' || t.t === 'x' || t.t === 'var' || t.t === 'const' || t.t === 'fn' || (t.t === 'op' && t.v === '('));
   };
 
   function expr() {
@@ -94,6 +99,7 @@ export function parse(str) {
     if (!t) throw new Error('eof');
     if (t.t === 'num') { p++; return { k: 'num', v: t.v }; }
     if (t.t === 'x') { p++; return { k: 'x' }; }
+    if (t.t === 'var') { p++; return { k: 'var', name: t.v }; }
     if (t.t === 'const') { p++; return { k: 'num', v: t.v === 'pi' ? Math.PI : Math.E, name: t.v }; }
     if (t.t === 'fn') {
       p++;
@@ -114,24 +120,43 @@ export function parse(str) {
   return ast;
 }
 
+/** x だけの式 → (x) => 値 */
 export function compile(ast) {
+  const f = compileWith(ast, ['x']);
+  return (x) => f([x]);
+}
+
+/** 複数変数の式 → (vals) => 値。vals は names と同じ順の配列。names に無い変数は NaN */
+export function compileWith(ast, names) {
   switch (ast.k) {
     case 'num': return () => ast.v;
-    case 'x': return (x) => x;
-    case 'neg': { const a = compile(ast.a); return (x) => -a(x); }
-    case 'fn': { const a = compile(ast.a); const f = FUNCS[ast.name]; return (x) => f(a(x)); }
+    case 'x':
+    case 'var': {
+      const i = names.indexOf(ast.k === 'x' ? 'x' : ast.name);
+      return i < 0 ? () => NaN : (v) => v[i];
+    }
+    case 'neg': { const a = compileWith(ast.a, names); return (v) => -a(v); }
+    case 'fn': { const a = compileWith(ast.a, names); const f = FUNCS[ast.name]; return (v) => f(a(v)); }
     case 'bin': {
-      const a = compile(ast.a), b = compile(ast.b);
+      const a = compileWith(ast.a, names), b = compileWith(ast.b, names);
       switch (ast.op) {
-        case '+': return (x) => a(x) + b(x);
-        case '-': return (x) => a(x) - b(x);
-        case '*': return (x) => a(x) * b(x);
-        case '/': return (x) => a(x) / b(x);
-        default: return (x) => Math.pow(a(x), b(x));
+        case '+': return (v) => a(v) + b(v);
+        case '-': return (v) => a(v) - b(v);
+        case '*': return (v) => a(v) * b(v);
+        case '/': return (v) => a(v) / b(v);
+        default: return (v) => Math.pow(a(v), b(v));
       }
     }
     default: throw new Error('ast');
   }
+}
+
+/** 式に出てくる変数名(x以外の1文字)の集合 */
+export function varsOf(ast, set = new Set()) {
+  if (ast.k === 'var') set.add(ast.name);
+  if (ast.a) varsOf(ast.a, set);
+  if (ast.b) varsOf(ast.b, set);
+  return set;
 }
 
 const hasX = (n) => n.k === 'x' || (n.a && hasX(n.a)) || (n.b && hasX(n.b));
@@ -148,6 +173,7 @@ function collect(n, set) {
 function polyDegree(n) {
   switch (n.k) {
     case 'num': return 0;
+    case 'var': return 0; // パラメータは定数あつかい
     case 'x': return 1;
     case 'neg': return polyDegree(n.a);
     case 'fn': return null;
@@ -250,6 +276,7 @@ export function generalize(ast) {
         if (n.name) return [n.name, 4];
         return [inExp ? String(n.v) : take(n.v), 4];
       case 'x': return ['x', 4];
+      case 'var': return [n.name, 4];
       case 'neg': {
         if (n.a.k === 'num' && !n.a.name) return [inExp ? `-${n.a.v}` : take(-n.a.v), 4];
         const [t, p] = pr(n.a, inExp);
@@ -283,6 +310,29 @@ export function prettyHtml(expr) {
   s = s.replace(/\^(-?\d+\.?\d*|[a-z])/g, '<sup>$1</sup>');
   s = s.replace(/sqrt/g, '√').replace(/pi/g, 'π').replace(/\*/g, '·').replace(/-/g, '−');
   return s;
+}
+
+/** 折れ線の集まり(数学座標・y上向き)を、縦横比を保って描く。円やハートなど y=f(x) でない曲線用 */
+export function drawLines(canvas, lines, { color = '#ff4d8d', bg = '#fff' } = {}) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const all = lines.flat();
+  if (!all.length) return;
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min((w * 0.8) / Math.max(x1 - x0, 1e-6), (h * 0.8) / Math.max(y1 - y0, 1e-6));
+  const X = (x) => w / 2 + (x - (x0 + x1) / 2) * k;
+  const Y = (y) => h / 2 - (y - (y0 + y1) / 2) * k;
+  g.strokeStyle = 'rgba(43,27,77,.18)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), h); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.stroke();
+  g.strokeStyle = color; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath();
+  for (const ln of lines) ln.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+  g.stroke();
 }
 
 /** グラフ描画 */
