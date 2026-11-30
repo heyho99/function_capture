@@ -47,6 +47,16 @@ check('parabola', { form: 'explicit', expr: 'y=a*x^2+b*x+c' },
 check('sine', { form: 'explicit', expr: 'a*sin(b*x+c)+d', params: { a: 0.5, b: 3 } },
   jitter(along((x) => [x, 40 * Math.sin(x / 40) + 200], 0, 400, 24)));
 
+// 浅くたるんだ電線のカテナリー(実際のAIの点列)。以前は振幅≈0・幅≈0の崖のような解に収束していた
+{
+  const pts = [[0.19, 0.33], [0.25, 0.37], [0.3, 0.39], [0.35, 0.41], [0.4, 0.42], [0.45, 0.425], [0.5, 0.43], [0.55, 0.425], [0.6, 0.415], [0.65, 0.4], [0.7, 0.38], [0.75, 0.35], [0.8, 0.31]]
+    .map(([x, y]) => [x * 1024, y * 683]);
+  const r = check('catenary', { form: 'explicit', expr: 'a*cosh((x-h)/w)+k', params: { a: 0.5, h: 0, w: 1, k: -0.5 } }, pts);
+  const w = r.params.find(([k]) => k === 'w')[1];
+  assert.ok(Math.abs(w) > 0.2, `catenary: 幅wが小さすぎる(${w})`);
+  assert.ok(r.paths[0].length > 50, 'catenary: 線が点列の横幅ぶん描かれていない');
+}
+
 // 合わない式は null(直線に円をあてはめようとしても、点が直線なら半径が大きくなるだけで合ってしまうので、逆に円に直線)
 assert.equal(fitShape({ form: 'explicit', expr: 'a*x+b' }, jitter(along((t) => [200 + 80 * Math.cos(t), 200 + 80 * Math.sin(t)], 0, 2 * Math.PI, 14))), null);
 // 壊れた式は null

@@ -114,9 +114,14 @@ function segDist(px, py, [ax, ay], [bx, by]) {
   return Math.hypot(px - ax - u * dx, py - ay - u * dy);
 }
 
-/** 各点から曲線までの距離の配列。n は媒介変数型の曲線を何分割するか */
+/**
+ * 各点から曲線までの距離の配列。n は媒介変数型の曲線を何分割するか
+ * y=f(x) は縦方向の差 |y-f(x)| を使う。Sampson距離(F/|∇F|)だと、ほぼ垂直な崖のような曲線
+ * (例: 振幅ほぼ0・幅ほぼ0の cosh)がどの点にも「近い」と判定され、変な線に収束するため。
+ */
 function distances(c, pts, p, n = 160) {
-  if (c.form !== 'parametric') return pts.map(([x, y]) => implicitDist(c.F, x, y, p));
+  if (c.form === 'explicit') return pts.map(([x, y]) => { const d = Math.abs(y - c.f(x, p)); return Number.isFinite(d) ? d : Infinity; });
+  if (c.form === 'implicit') return pts.map(([x, y]) => implicitDist(c.F, x, y, p));
   const poly = sampleParam(c, p, n);
   if (poly.some((q) => !q.every(Number.isFinite))) return pts.map(() => Infinity);
   return pts.map(([x, y]) => {
