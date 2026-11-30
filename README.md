@@ -4,15 +4,36 @@
 (例: たるんだ電線 → カテナリー / 投げたボール → 放物線 / ばね → 一次関数)
 
 ## 準備
-1. `.env` に `ANTHROPIC_API_KEY=...` を書く(`.env.example` 参照。VITE_ は付けない)
+- Node.js 20.19 以上(または 22.12 以上)
+- スマホとPCが同じWi-Fiにつながっていること
+
+1. APIキーを設定する
+   - 使う側のキーを発行する
+     - Claude: [Anthropic Console](https://console.anthropic.com/)
+     - Gemini: [Google AI Studio](https://aistudio.google.com/apikey)
+   - `.env.example` を `.env` にコピーする
+   - `AI_PROVIDER` を `anthropic` か `gemini` にする
+   - 変数名に `VITE_` は付けない(ブラウザに漏れる)
+   - 書き換えたら `npm run dev` を再起動する
 2. `npm install`
 3. `npm run dev`
+4. 表示された `https://<PCのIP>:5173/` をスマホで開く
 
-表示された `https://<PCのIP>:5173/` をスマホ(同じWi-Fi)で開く。
-自己署名証明書の警告が出るので「詳細 → 進む」で許可(カメラはHTTPS必須)。
+## Vercelでの公開
+- GitHub連携済み。`main` に push すると、自動で本番デプロイされる
+- デプロイだけならVercelのセットアップもコマンドも不要(GitHubへのpush権限があればよい)
+- 公開URLは `https://<プロジェクト名>.vercel.app/?key=合言葉` で開く
+- 環境変数(`AI_PROVIDER`、APIキー、`APP_KEY`)は、Vercelダッシュボードの Settings → Environment Variables で設定する
+  - 変えたら Deployments から Redeploy する(push だけでは反映されない)
 
-## しくみ
-- 🔍「AIでさがす」: 撮影 → `/api/analyze`(Vite開発サーバーの中継。キーはサーバー側のみ) → Claude(モデル名・プロンプト・出力スキーマは `server/ai-config.js` で管理。モデルは `.env` の `ANTHROPIC_MODEL` でも上書き可)が対象と曲線上の点列を返す → `src/fit.js` が最小二乗で関数を当てはめて重ね描き。
-- 図鑑は端末の localStorage に保存。
-- 🖼️ボタンで、撮影済みの写真からもAIで探せる。
-- `npm test` / `node test/fit.test.mjs` でテスト。
+### CLIを使う場合(任意)
+Vercelチームへの招待が必要。
+```sh
+npm i -g vercel
+vercel login
+vercel link                 # 既存プロジェクト function_capture を選ぶ
+vercel env pull             # .env.local を生成(任意)
+```
+- `.vercel/` はコミットされないので、PCごとに `vercel link` が必要
+- `.env.local` は `.env` より優先されるので、ローカルの設定が効かなくなることがある
+
