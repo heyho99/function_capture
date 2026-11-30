@@ -72,6 +72,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .bubble .tag { display: block; font-family: var(--pop); font-size: 11px; color: #fff; background: var(--tag, var(--pink));
   border: 2px solid var(--ink); border-radius: 99px; padding: 0 8px; margin: 0 auto 4px; width: fit-content; }
 .bubble .fx { color: var(--ink); }
+/* ハートなど長い式は折り返す */
+.bubble .fx { display: block; white-space: normal; overflow-wrap: anywhere; max-width: min(320px, calc(100vw - 48px)); text-align: center; }
 .bubble sup { font-size: .65em; line-height: 0; }
 .bubble.fade { opacity: 0; pointer-events: none; }
 .bubble.catching .inner { animation: catch .55s ease-in forwards; }

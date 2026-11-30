@@ -19,7 +19,8 @@ export function register(info) {
   const isNew = !entry;
   if (isNew) {
     entry = {
-      key: info.key, lhs: info.lhs, expr: info.expr || info.key, general: info.general || '', coefs: info.coefs || null, desc: info.desc || '', axes: info.axes || '', fit: !!info.fit, no: list.reduce((m, e) => Math.max(m, e.no), 0) + 1,
+      key: info.key, lhs: info.lhs, expr: info.expr || info.key, general: info.general || '', coefs: info.coefs || null, desc: info.desc || '', axes: info.axes || '', fit: !!info.fit,
+      formula: info.formula || '', curve: info.curve || null, no: list.reduce((m, e) => Math.max(m, e.no), 0) + 1,
       type: info.type, name: info.name, emoji: info.emoji, color: info.color,
       rarity: info.rarity, firstAt: Date.now(), count: 0, snap: info.snap || null,
     };

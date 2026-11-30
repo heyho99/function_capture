@@ -1,6 +1,7 @@
-import { extractFunction, classify, rarity, prettyHtml, drawGraph, parse, fmtVal } from './math.js';
+import { classify, rarity, prettyHtml, drawGraph, drawLines, parse, fmtVal } from './math.js';
 import { register, allEntries, remove } from './zukan.js';
 import { analyze } from './ai.js';
+import { savedLines } from './fitgen.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), still = $('still'), stage = $('stage');
@@ -8,7 +9,14 @@ const statusEl = $('status'), hintEl = $('hint');
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const valsText = (coefs) => (coefs || []).map(([n, v]) => `${n}=${fmtVal(v)}`).join('  ');
-const formulaHtml = (e) => `${e.lhs}=${prettyHtml(e.general || e.expr || e.key)}`;
+const formulaHtml = (e) => (e.formula ? prettyHtml(esc(e.formula)) : `${e.lhs}=${prettyHtml(e.general || e.expr || e.key)}`);
+/** 図鑑のグラフ。汎用フィットの曲線(円・らせん等)は保存した曲線を、それ以外は y=f(x) を描く */
+function drawEntry(canvas, e) {
+  try {
+    if (e.curve) drawLines(canvas, savedLines(e.curve), { color: e.color });
+    else drawGraph(canvas, parse(e.expr || e.key), { color: e.color });
+  } catch { /* 壊れたデータは無視 */ }
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const S = {
@@ -75,7 +83,7 @@ function renderZukan() {
       <div class="stars">${stars(e.rarity)}</div>`;
     b.addEventListener('click', () => openDetail(e));
     grid.appendChild(b);
-    try { drawGraph(b.querySelector('canvas'), parse(e.expr || e.key), { color: e.color }); } catch { /* 壊れたデータは無視 */ }
+    drawEntry(b.querySelector('canvas'), e);
   }
 }
 function openDetail(e) {
@@ -89,7 +97,7 @@ function openDetail(e) {
     <canvas></canvas>
     ${e.desc || e.axes ? `<div class="descbox">${esc(e.desc)}${e.axes ? `<small>${esc(e.axes)}</small>` : ''}${e.fit ? '<small>※係数の値は写真から曲線にあてはめたもの(曲線の中心を原点にした座標)</small>' : ''}</div>` : ''}
     <dl>
-      <dt>タイプ</dt><dd>${/関数|曲線/.test(e.type) ? e.type : e.type + '関数'}</dd>
+      <dt>タイプ</dt><dd>${esc(e.formula || /関数|曲線/.test(e.type) ? e.type : e.type + '関数')}</dd>
       <dt>レア度</dt><dd class="stars" style="font-size:16px">${stars(e.rarity)}</dd>
       <dt>つかまえた</dt><dd>${e.count} 回</dd>
       <dt>はじめて</dt><dd>${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</dd>
@@ -98,7 +106,7 @@ function openDetail(e) {
     <button class="pill danger" id="detail-del">にがす</button>
   </div>`;
   $('detail').hidden = false;
-  try { drawGraph(body.querySelector('canvas'), parse(e.expr || e.key), { color: e.color }); } catch { /* noop */ }
+  drawEntry(body.querySelector('canvas'), e);
   const del = $('detail-del');
   del.onclick = () => {
     if (del.dataset.armed) { remove(e.key); $('detail').hidden = true; renderZukan(); toast('バイバイ…👋'); }
@@ -109,18 +117,18 @@ $('detail-close').addEventListener('click', () => ($('detail').hidden = true));
 $('detail').addEventListener('click', (ev) => { if (ev.target === $('detail')) $('detail').hidden = true; });
 
 // ---------- バブル(AR表示) ----------
-/** 「であった場所」用: 写真全体(縦横比そのまま)に、見つけた曲線を重ねた小さなJPEG */
-function snapOf(canvas, path, color) {
+/** 「であった場所」用: 写真全体(縦横比そのまま)に、見つけた曲線(折れ線の配列)を重ねた小さなJPEG */
+function snapOf(canvas, paths, color) {
   try {
     const k = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
     const g = c.getContext('2d');
     g.drawImage(canvas, 0, 0, c.width, c.height);
-    if (path?.length > 1) {
+    if (paths?.length) {
       g.lineCap = g.lineJoin = 'round';
       g.beginPath();
-      path.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+      for (const path of paths) path.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
       g.strokeStyle = '#2b1b4d'; g.lineWidth = 7; g.stroke();
       g.strokeStyle = color; g.lineWidth = 3.5; g.stroke();
     }
@@ -145,7 +153,7 @@ function makeBubble(det, x, y, opts = {}) {
   const el = document.createElement('button');
   el.className = 'bubble';
   el.style.setProperty('--tag', meta.color);
-  el.innerHTML = `<span class="tag">${meta.emoji} ${opts.meta ? esc(meta.name) : meta.type}</span><span class="inner"><span class="fx">${det.lhs}=${prettyHtml(meta.general || det.expr)}</span>${meta.coefs?.length ? `<span class="vals">${esc(valsText(meta.coefs))}</span>` : ''}</span>`;
+  el.innerHTML = `<span class="tag">${meta.emoji} ${opts.meta ? esc(meta.name) : meta.type}</span><span class="inner"><span class="fx">${meta.formula ? prettyHtml(esc(meta.formula)) : `${det.lhs}=${prettyHtml(meta.general || det.expr)}`}</span>${meta.coefs?.length ? `<span class="vals">${esc(valsText(meta.coefs))}</span>` : ''}</span>`;
   const b = { el, det, meta, last: performance.now(), snap: opts.snap || null, sticky: !!opts.sticky, pathEl: opts.pathEl || null };
   el.addEventListener('click', () => catchBubble(b));
   stage.appendChild(el);
@@ -178,6 +186,7 @@ function catchBubble(b) {
       key: b.det.key, lhs: b.det.lhs, type: b.meta.type, name: b.meta.name, emoji: b.meta.emoji,
       color: b.meta.color, rarity: b.meta.rarity, snap: b.snap,
       expr: b.det.expr, general: b.meta.general, coefs: b.meta.coefs, desc: b.meta.desc, axes: b.meta.axes, fit: b.meta.fit,
+      formula: b.meta.formula, curve: b.meta.curve,
     });
     updateBadge();
     if (S.tab === 'zukan') renderZukan();
@@ -214,9 +223,10 @@ function setStill(on) {
 function loadImage(url) {
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
 }
-function curveEl(path, color) {
-  const pts = path.map(([x, y]) => toScreen(x, y));
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+/** 折れ線の配列(画像ピクセル座標)をSVGで重ねる */
+function curveEl(paths, color) {
+  const d = paths.map((path) => path.map(([x, y]) => toScreen(x, y))
+    .map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')).join('');
   const g = document.createElementNS(SVGNS, 'g');
   g.setAttribute('class', 'curve');
   for (const cls of ['o', 'c']) {
@@ -291,8 +301,8 @@ async function aiScan(src) {
     }
     for (const it of items) {
       const [x, y] = toScreen(it.anchor[0], it.anchor[1]);
-      const pathEl = it.path?.length > 1 ? curveEl(it.path, it.meta.color) : null;
-      makeBubble(it.det, x, y - 6, { meta: it.meta, pathEl, sticky: true, snap: snapOf(cv, it.path, it.meta.color) });
+      const pathEl = it.paths?.length ? curveEl(it.paths, it.meta.color) : null;
+      makeBubble(it.det, x, y - 6, { meta: it.meta, pathEl, sticky: true, snap: snapOf(cv, it.paths, it.meta.color) });
     }
     setStatus(`${items.length} こ みつけた！`);
     toast(`🔍 ${items.length}この関数を はっけん！<small>タップでつかまえよう</small>`, 2500);

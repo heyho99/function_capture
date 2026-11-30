@@ -52,7 +52,7 @@ export function aiPlugin(env) {
         }],
       });
       const block = msg.content.find((b) => b.type === 'tool_use');
-      console.log('[ai]', (block?.input?.items || []).map((i) => `${i.kind}/${i.mode}:${i.name}`).join(' , ') || '(none)');
+      console.log('[ai]', (block?.input?.items || []).map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
       if (env.FC_DEBUG) console.log('[ai:raw]', JSON.stringify(block?.input?.items));
       send(res, 200, { items: block?.input?.items || [], model });
     } catch (e) {
