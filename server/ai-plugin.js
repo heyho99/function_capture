@@ -1,6 +1,7 @@
 // 画像をAI(Claude/Gemini)に渡して「関数で表せるもの」を見つけてもらう中継API (POST /api/analyze)
 // APIキーはサーバー側(.env)だけで使い、ブラウザには出さない。切り替えは .env の AI_PROVIDER / AI_MODEL。
-import { getAiSettings, analyzeImage } from './ai-provider.js';
+// shape と relation は別々のリクエストで同時に探し、結果をまとめて返す(ai-provider.js)。
+import { createAnalyzer } from './ai-provider.js';
 
 function readBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
@@ -23,20 +24,20 @@ function send(res, code, obj) {
 }
 
 export function aiPlugin(env) {
-  const settings = getAiSettings(env);
+  const analyzer = createAnalyzer(env);
 
   const handler = async (req, res, next) => {
     if (!req.url.startsWith('/api/analyze')) return next();
     if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-    if (!settings.apiKey) return send(res, 500, { error: `${settings.keyName} が .env に設定されていません` });
+    if (analyzer.missingKey) return send(res, 500, { error: `${analyzer.missingKey} が .env に設定されていません` });
     try {
       const { image } = JSON.parse(await readBody(req));
       const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(image || '');
       if (!m) return send(res, 400, { error: '画像が不正です' });
-      const items = await analyzeImage(settings, m[1], m[2]);
-      console.log('[ai]', settings.model, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
+      const items = await analyzer.analyze(m[1], m[2]);
+      console.log('[ai]', analyzer.label, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
       if (env.FC_DEBUG) console.log('[ai:raw]', JSON.stringify(items));
-      send(res, 200, { items, model: settings.model });
+      send(res, 200, { items, model: analyzer.label });
     } catch (e) {
       console.error('[ai] error:', e?.status || '', e?.message || e);
       send(res, 500, { error: e?.status === 401 ? 'APIキーが無効です' : 'AIの呼び出しに失敗しました' });
