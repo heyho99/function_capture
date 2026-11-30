@@ -57,6 +57,17 @@
       </div>
     </div>
 
+    <!-- 合言葉の入力画面 -->
+    <div id="gate" class="gate" hidden>
+      <form id="gate-form" class="card gate-card" autocomplete="off">
+        <div class="logo">カンスウ<span>GET!</span></div>
+        <h2>🔑 合言葉を入れてね</h2>
+        <input id="gate-key" type="password" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="合言葉" />
+        <p id="gate-err" class="gate-err" aria-live="polite"></p>
+        <button type="submit" class="pill">はいる</button>
+      </form>
+    </div>
+
     <div id="toast" class="toast" hidden></div>
     <div id="fx"></div>
   </div>

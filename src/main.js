@@ -1,6 +1,7 @@
 import { classify, rarity, prettyHtml, drawGraph, drawLines, parse, fmtVal } from './math.js';
 import { register, allEntries, remove } from './zukan.js';
 import { analyze } from './ai.js';
+import { ensureAuth } from './auth.js';
 import { savedLines } from './fitgen.js';
 
 const $ = (id) => document.getElementById(id);
@@ -352,4 +353,7 @@ async function startCamera() {
 
 // ---------- 起動 ----------
 updateBadge();
-startCamera().then(() => { if (S.camOk) setStatus('AIでさがそう！'); });
+// 合言葉の確認がすんでからカメラを起動する
+ensureAuth()
+  .then(startCamera)
+  .then(() => { if (S.camOk) setStatus('AIでさがそう！'); });

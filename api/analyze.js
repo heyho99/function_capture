@@ -2,13 +2,12 @@
 // 処理はローカル開発用の server/ai-plugin.js と同じ。プロンプトは server/prompts/ を流用する。
 // shape と relation は別々のリクエストで同時に探し、結果をまとめて返す(server/ai-provider.js)。
 import { createAnalyzer } from '../server/ai-provider.js';
+import { checkKey, AUTH_ERROR } from '../server/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   // 合言葉チェック(APP_KEY 未設定なら素通し)
-  if (process.env.APP_KEY && req.headers['x-app-key'] !== process.env.APP_KEY) {
-    return res.status(401).json({ error: '合言葉が違います。URLの末尾に ?key=合言葉 を付けて開き直してください' });
-  }
+  if (!checkKey(process.env, req.headers['x-app-key'])) return res.status(401).json({ error: AUTH_ERROR });
   const analyzer = createAnalyzer(process.env);
   if (analyzer.missingKey) return res.status(500).json({ error: `${analyzer.missingKey} が設定されていません` });
   try {

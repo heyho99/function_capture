@@ -37,7 +37,9 @@
 ## Vercelでの公開
 - GitHub連携済み。`main` に push すると、自動で本番デプロイされる
 - デプロイだけならVercelのセットアップもコマンドも不要(GitHubへのpush権限があればよい)
-- 公開URLは `https://<プロジェクト名>.vercel.app/?key=合言葉` で開く
+- 公開URLを開くと合言葉の入力画面が出る(`APP_KEY` 設定時)
+  - 一度通ると端末に保存され、次回から入力不要
+  - `?key=合言葉` 付きURLで開くと入力を省ける
 - 環境変数(`AI_PROVIDER`、`AI_MODEL`、APIキー、`APP_KEY`)は、Vercelダッシュボードの Settings → Environment Variables で設定する
   - 変えたら Deployments から Redeploy する(push だけでは反映されない)
 
