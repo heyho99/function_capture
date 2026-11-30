@@ -16,10 +16,28 @@ const KIND = {
   exponential: { type: '指数関数', emoji: '🚀', color: '#ff7a3d', rarity: 3 },
 };
 
+// 合言葉: ?key=... で開いたら保存し、URLからは消す(本番のAPI利用制限用)
+const KEY_STORE = 'fc-app-key';
+function appKey() {
+  try {
+    const url = new URL(location.href);
+    const k = url.searchParams.get('key');
+    if (k) {
+      localStorage.setItem(KEY_STORE, k);
+      url.searchParams.delete('key');
+      history.replaceState(null, '', url);
+    }
+    return localStorage.getItem(KEY_STORE) || '';
+  } catch {
+    return '';
+  }
+}
+appKey();
+
 export async function analyzeOnce(dataUrl) {
   const res = await fetch('/api/analyze', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-App-Key': appKey() },
     body: JSON.stringify({ image: dataUrl }),
   });
   let json = {};

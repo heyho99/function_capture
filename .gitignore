@@ -6,3 +6,7 @@ dist/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+.vercel
+.env*
+!.env.example
