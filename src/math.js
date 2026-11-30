@@ -224,6 +224,58 @@ export function extractFunction(raw) {
   return { key: rhs, lhs: lhs || 'f(x)', expr: rhs, ast };
 }
 
+const LETTERS = 'abcdfghkmnpqrstuvw'.split(''); // e(ネイピア数)・x・y・i は避ける
+export const fmtVal = (v) => String(Number(v.toFixed(2))).replace('-', '−');
+
+/**
+ * 数値の式を「一般式」にする。べき乗の指数以外の数値を a, b, c… に置き換える。
+ * 例: -0.04*x → { text: 'ax', coefs: [['a', -0.04]] }
+ * 同じ値(小数2桁)は同じ文字を使う(sin(5x) と cos(5x) の 5 を共通の係数にするため)
+ */
+export function generalize(ast) {
+  const coefs = [];
+  const seen = new Map();
+  const take = (v) => {
+    const key = v.toFixed(2);
+    if (seen.has(key)) return seen.get(key);
+    const name = LETTERS[coefs.length] || `k${coefs.length}`;
+    coefs.push([name, v]);
+    seen.set(key, name);
+    return name;
+  };
+  const wrap = (t, p, min) => (p < min ? `(${t})` : t);
+  function pr(n, inExp = false) {
+    switch (n.k) {
+      case 'num':
+        if (n.name) return [n.name, 4];
+        return [inExp ? String(n.v) : take(n.v), 4];
+      case 'x': return ['x', 4];
+      case 'neg': {
+        if (n.a.k === 'num' && !n.a.name) return [inExp ? `-${n.a.v}` : take(-n.a.v), 4];
+        const [t, p] = pr(n.a, inExp);
+        return [`-${wrap(t, p, 3)}`, 2.5];
+      }
+      case 'fn': return [`${n.name}(${pr(n.a)[0]})`, 4];
+      case 'bin': {
+        if (n.op === '^') {
+          const [lt, lp] = pr(n.a);
+          const [rt] = pr(n.b, true);
+          return [`${wrap(lt, lp, 4)}^${/^[a-z0-9.]+$/.test(rt) ? rt : `(${rt})`}`, 3];
+        }
+        const [lt, lp] = pr(n.a), [rt, rp] = pr(n.b);
+        if (n.op === '+') return [`${lt}+${rt}`, 1];
+        if (n.op === '-') return [`${lt}-${wrap(rt, rp, 2)}`, 1];
+        if (n.op === '/') return [`${wrap(lt, lp, 2)}/${wrap(rt, rp, 3)}`, 2];
+        const l = wrap(lt, lp, 2), r = wrap(rt, rp, 2);
+        const implicit = (/^[a-z]$/.test(l) && /^[x(]/.test(r)) || (l.endsWith(')') && r.startsWith('('));
+        return [implicit ? `${l}${r}` : `${l}*${r}`, 2];
+      }
+      default: return ['?', 4];
+    }
+  }
+  return { text: pr(ast)[0], coefs };
+}
+
 /** 式を見た目用HTMLに (x^2 → x²  sqrt → √ など) */
 export function prettyHtml(expr) {
   let s = expr;
@@ -274,9 +326,3 @@ export function drawGraph(canvas, ast, { color = '#ff4d8d', bg = '#fff', range =
   }
   g.stroke();
 }
-
-export const SAMPLE_FUNCTIONS = [
-  'x^2', 'x^2-4x+3', '2x+1', 'sin(x)', 'cos(2x)', 'x^3-3x', 'e^x', 'log(x)', 'sqrt(x)',
-  '1/x', 'abs(x)', 'sin(x)/x', 'x^4-5x^2+4', 'e^(-x^2)', 'tan(x)', '-x^2+2', 'x*sin(x)',
-  'x^3+2x^2-x', 'cos(x)+sin(2x)', '(x+1)(x-2)', 'ln(x)+x', 'sin(x)^2', '0.5x^3-2x',
-];
