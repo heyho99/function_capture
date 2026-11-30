@@ -21,9 +21,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 #stage { position: absolute; inset: 0; overflow: hidden; }
 .hud { position: absolute; top: 0; left: 0; right: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
   display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-.logo { font-family: var(--pop); font-size: 22px; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
-  letter-spacing: 1px; transform: rotate(-3deg); }
-.logo span { color: var(--yellow); margin-left: 4px; }
+.logo { font-family: var(--pop); font-size: 28px; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
+  letter-spacing: 2px; transform: rotate(-4deg); text-shadow: 3px 4px 0 var(--ink); display: flex; align-items: center; gap: 2px;
+  filter: drop-shadow(0 2px 0 rgba(255,255,255,.5)); }
+.logo span { color: var(--yellow); margin-left: 4px; font-size: 32px; }
 .chip { font-family: var(--num); font-weight: 700; font-size: 13px; background: #fff; border: 3px solid var(--ink);
   border-radius: 99px; padding: 4px 12px; box-shadow: 3px 3px 0 var(--ink); }
 .chip.busy::before { content: '🔍 '; }
@@ -83,11 +84,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 
 /* ---- タブ ---- */
 #tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-  display: flex; background: var(--yellow); border-top: 4px solid var(--ink); z-index: 5; }
-.tab { flex: 1; border: 0; background: none; font-family: var(--pop); font-size: 13px; color: var(--ink); display: flex; flex-direction: column;
+  display: flex; gap: 8px; padding-left: 8px; padding-right: 8px; align-items: center; background: #fff; border-top: 4px solid var(--ink); z-index: 5; }
+.tab { flex: 1; height: 50px; margin: 0; border: 3px solid transparent; border-radius: 16px; background: none; font-family: var(--pop); font-size: 13px; color: #a79bbd; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 0; position: relative; cursor: pointer; }
-.tab span { font-size: 24px; line-height: 1.1; display: inline-block; }
-.tab.active { background: var(--pink); color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+.tab span { font-size: 24px; line-height: 1.1; display: inline-block; filter: grayscale(1); opacity: .55; }
+.tab.active { background: var(--pink); color: #fff; text-shadow: 1px 1px 0 var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: translateY(-2px); }
+.tab.active span { filter: none; opacity: 1; }
 .tab b { position: absolute; top: 6px; right: calc(50% - 38px); background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 99px;
   font-family: var(--num); font-size: 11px; min-width: 20px; padding: 0 4px; text-shadow: none; }
 .bump { animation: bump .5s cubic-bezier(.3,1.8,.5,1); }
