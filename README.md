@@ -23,7 +23,11 @@
      - Claude: [Anthropic Console](https://console.anthropic.com/)
      - Gemini: [Google AI Studio](https://aistudio.google.com/apikey)
    - `.env.example` を `.env` にコピーする
-   - `AI_PROVIDER` を `anthropic` か `gemini` にする
+   - `AI_PROVIDER` を `anthropic`(既定) か `gemini` にする
+   - `AI_MODEL` にモデル名を書く(空ならプロバイダの既定)
+     - `claude-sonnet-5-5`(anthropicの既定): 精度重視。こじつけが少ない
+     - `claude-haiku-5-5`: 速くて安い。こじつけが混ざりやすい
+     - `gemini-4-hydrogen`(geminiの既定): 無料枠あり
    - 変数名に `VITE_` は付けない(ブラウザに漏れる)
    - 書き換えたら `npm run dev` を再起動する
 2. `npm install`
@@ -34,7 +38,7 @@
 - GitHub連携済み。`main` に push すると、自動で本番デプロイされる
 - デプロイだけならVercelのセットアップもコマンドも不要(GitHubへのpush権限があればよい)
 - 公開URLは `https://<プロジェクト名>.vercel.app/?key=合言葉` で開く
-- 環境変数(`AI_PROVIDER`、APIキー、`APP_KEY`)は、Vercelダッシュボードの Settings → Environment Variables で設定する
+- 環境変数(`AI_PROVIDER`、`AI_MODEL`、APIキー、`APP_KEY`)は、Vercelダッシュボードの Settings → Environment Variables で設定する
   - 変えたら Deployments から Redeploy する(push だけでは反映されない)
 
 ### CLIを使う場合(任意)

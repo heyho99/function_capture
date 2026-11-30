@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(req.body?.image || '');
     if (!m) return res.status(400).json({ error: '画像が不正です' });
     const items = await analyzeImage(settings, m[1], m[2]);
-    console.log('[ai]', settings.provider, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
+    console.log('[ai]', settings.model, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
     res.status(200).json({ items, model: settings.model });
   } catch (e) {
     console.error('[ai] error:', e?.status || '', e?.message || e);

@@ -1,5 +1,5 @@
 // 画像をAI(Claude/Gemini)に渡して「関数で表せるもの」を見つけてもらう中継API (POST /api/analyze)
-// APIキーはサーバー側(.env)だけで使い、ブラウザには出さない。切り替えは .env の AI_PROVIDER。
+// APIキーはサーバー側(.env)だけで使い、ブラウザには出さない。切り替えは .env の AI_PROVIDER / AI_MODEL。
 import { getAiSettings, analyzeImage } from './ai-provider.js';
 
 function readBody(req, limit = 8 * 1024 * 1024) {
@@ -34,7 +34,7 @@ export function aiPlugin(env) {
       const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(image || '');
       if (!m) return send(res, 400, { error: '画像が不正です' });
       const items = await analyzeImage(settings, m[1], m[2]);
-      console.log('[ai]', settings.provider, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
+      console.log('[ai]', settings.model, items.map((i) => `${i.type}/${i.form || i.mode}:${i.name}`).join(' , ') || '(none)');
       if (env.FC_DEBUG) console.log('[ai:raw]', JSON.stringify(items));
       send(res, 200, { items, model: settings.model });
     } catch (e) {

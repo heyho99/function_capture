@@ -4,7 +4,7 @@
 // 注意: クライアント(src/main.js の gridImage)が、AIに渡す画像へ0.1刻みの座標グリッドを重ねている。
 //       SYSTEM_PROMPT のグリッドの説明は、その描き方と対応している。
 
-// 使うプロバイダ・モデルは ai-provider.js と .env(AI_PROVIDER / *_MODEL)で決まる
+// 使うAIは .env の AI_PROVIDER / AI_MODEL で切り替える(ai-provider.js)
 export const MAX_TOKENS = 4000; // 式・点列が長くなったので多め
 
 /** 画像と一緒に送る、ユーザー側の指示 */

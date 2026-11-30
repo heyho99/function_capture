@@ -76,7 +76,8 @@ URL が漏れると誰でも API キーを使えるため、合言葉で制限�
 4. Environment Variables に追加
    - `ANTHROPIC_API_KEY`: Claude の API キー
    - `APP_KEY`: 任意の合言葉
-   - `ANTHROPIC_MODEL`: 変えたいときだけ（例: `claude-sonnet-5-5`）
+   - `AI_PROVIDER`: `anthropic`（既定）/ `gemini`
+   - `AI_MODEL`: 変えたいときだけ（例: `claude-haiku-5-5`）
 5. 「Deploy」を押す
 
 CLI でやる場合:

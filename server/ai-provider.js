@@ -1,48 +1,54 @@
-// AIプロバイダ(Claude / Gemini)の切り替えをここにまとめる。
-// 切り替えは環境変数 AI_PROVIDER=anthropic|gemini(未設定なら anthropic)。
+// 使うAIの切り替えをここにまとめる。
+// 環境変数 AI_PROVIDER=anthropic|gemini(未設定なら anthropic)と、AI_MODEL(未設定ならプロバイダの既定)で決まる。
 // ai-plugin.js(ローカル)と api/analyze.js(Vercel)の両方から使う。
 import Anthropic from '@anthropic-ai/sdk';
 import { MAX_TOKENS, SYSTEM_PROMPT, USER_PROMPT, TOOL, TOOL_NAME } from './ai-config.js';
 
-export const DEFAULT_MODELS = {
-  anthropic: 'claude-haiku-5-5', // 精度重視なら 'claude-sonnet-5-5'
-  gemini: 'gemini-4-hydrogen', // 速度・効率重視で無料枠あり。精度重視なら 'gemini-4-neon' / 'gemini-4-carbon'
+/** プロバイダごとの既定モデルと、APIキーの変数名 */
+export const PROVIDERS = {
+  // 速さ・安さ重視なら AI_MODEL=claude-haiku-5-5(こじつけが混ざりやすい)
+  anthropic: { model: 'claude-sonnet-5-5', keyName: 'ANTHROPIC_API_KEY' },
+  // 無料枠あり。精度重視なら AI_MODEL=gemini-4-neon / gemini-4-carbon
+  gemini: { model: 'gemini-4-hydrogen', keyName: 'GEMINI_API_KEY' },
+};
+const DEFAULT_PROVIDER = 'anthropic';
+
+/** モデルごとの追加設定(Claudeのみ)。載っていないモデルは追加設定なし */
+const MODEL_OPTIONS = {
+  'claude-sonnet-5-5': { effort: 'low' },
 };
 
-/** 設定を読み取る。キー未設定なら error を返す */
+/** 設定を読み取る。知らないプロバイダなら既定(anthropic)にする */
 export function getAiSettings(env) {
-  const provider = (env.AI_PROVIDER || 'anthropic').toLowerCase();
-  if (provider === 'gemini') {
-    return {
-      provider,
-      apiKey: env.GEMINI_API_KEY,
-      model: env.GEMINI_MODEL || DEFAULT_MODELS.gemini,
-      keyName: 'GEMINI_API_KEY',
-    };
+  let provider = (env.AI_PROVIDER || DEFAULT_PROVIDER).trim().toLowerCase();
+  if (!PROVIDERS[provider]) {
+    console.warn(`[ai] AI_PROVIDER=${provider} は不明なので ${DEFAULT_PROVIDER} を使います(${Object.keys(PROVIDERS).join(' / ')})`);
+    provider = DEFAULT_PROVIDER;
   }
-  return {
-    provider: 'anthropic',
-    apiKey: env.ANTHROPIC_API_KEY,
-    model: env.ANTHROPIC_MODEL || DEFAULT_MODELS.anthropic,
-    keyName: 'ANTHROPIC_API_KEY',
-  };
+  const { model: defaultModel, keyName } = PROVIDERS[provider];
+  const model = (env.AI_MODEL || '').trim() || defaultModel;
+  return { provider, model, ...(MODEL_OPTIONS[model] || {}), apiKey: env[keyName], keyName };
 }
 
 /** 画像を解析して items を返す。失敗時は status 付きの Error を投げる */
-export async function analyzeImage({ provider, apiKey, model }, mime, data) {
-  return provider === 'gemini'
-    ? analyzeWithGemini(apiKey, model, mime, data)
-    : analyzeWithAnthropic(apiKey, model, mime, data);
+export async function analyzeImage(settings, mime, data) {
+  return settings.provider === 'gemini'
+    ? analyzeWithGemini(settings.apiKey, settings.model, mime, data)
+    : analyzeWithAnthropic(settings, mime, data);
 }
 
-async function analyzeWithAnthropic(apiKey, model, mime, data) {
+/** report の強制を断られたモデル(次からは最初から auto で呼ぶ) */
+const noForceTool = new Set();
+
+async function analyzeWithAnthropic({ apiKey, model, effort }, mime, data) {
   const client = new Anthropic({ apiKey });
-  const msg = await client.messages.create({
+  const create = (toolChoice) => client.messages.create({
     model,
     max_tokens: MAX_TOKENS,
     system: SYSTEM_PROMPT,
     tools: [TOOL],
-    tool_choice: { type: 'tool', name: TOOL_NAME },
+    tool_choice: toolChoice,
+    ...(effort ? { output_config: { effort } } : {}),
     messages: [{
       role: 'user',
       content: [
@@ -51,6 +57,19 @@ async function analyzeWithAnthropic(apiKey, model, mime, data) {
       ],
     }],
   });
+  const auto = { type: 'auto' };
+  let msg;
+  if (noForceTool.has(model)) msg = await create(auto);
+  else {
+    try {
+      msg = await create({ type: 'tool', name: TOOL_NAME }); // report を必ず使わせる
+    } catch (e) {
+      // sonnet-5-5 などは強制の指定に非対応(400)。auto でやり直し、report を呼ばずに終わったら0件として扱う
+      if (e?.status !== 400 || !String(e?.message).includes('tool_choice')) throw e;
+      noForceTool.add(model);
+      msg = await create(auto);
+    }
+  }
   const block = msg.content.find((b) => b.type === 'tool_use');
   return block?.input?.items || [];
 }
