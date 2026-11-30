@@ -27,6 +27,7 @@ const S = {
 
 // ---------- ユーティリティ ----------
 function setStatus(text, busy = false) {
+  if (!statusEl) return; // ステータス表示は廃止
   statusEl.textContent = text;
   statusEl.classList.toggle('busy', busy);
 }
@@ -95,7 +96,7 @@ function openDetail(e) {
     ${e.coefs?.length ? `<div class="vals big-vals">${esc(valsText(e.coefs))}</div>` : ''}
     <span class="nm">${e.emoji} ${e.name}</span>
     <canvas></canvas>
-    ${e.desc || e.axes ? `<div class="descbox">${esc(e.desc)}${e.axes ? `<small>${esc(e.axes)}</small>` : ''}${e.fit ? '<small>※係数の値は写真から曲線にあてはめたもの(曲線の中心を原点にした座標)</small>' : ''}</div>` : ''}
+    ${e.desc || e.axes ? `<div class="descbox">${esc(e.desc)}${e.axes ? `<small>${esc(e.axes)}</small>` : ''}</div>` : ''}
     <dl>
       <dt>タイプ</dt><dd>${esc(e.formula || /関数|曲線/.test(e.type) ? e.type : e.type + '関数')}</dd>
       <dt>レア度</dt><dd class="stars" style="font-size:16px">${stars(e.rarity)}</dd>
