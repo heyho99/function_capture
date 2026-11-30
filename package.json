@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node test/math.test.mjs && node test/fit.test.mjs && node test/fitgen.test.mjs"
+    "test": "node test/math.test.mjs && node test/fitgen.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0"

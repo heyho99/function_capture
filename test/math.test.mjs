@@ -30,14 +30,3 @@ assert.equal(generalize(parseExpr('0.19*sin(5*x)-0.06*cos(5*x)')).text, 'a*sin(b
 assert.equal(generalize(parseExpr('2*x')).text, 'ax');
 assert.equal(generalize(parseExpr('x^2')).text, 'x^2');
 console.log(gen('-0.04*x'), '|', gen('0.19*sin(5*x)-0.06*cos(5*x)'), '|', gen('0.50*exp(0.80*x)+0.10'), '|', ph(generalize(parseExpr('-0.13*cosh((x-0.04)/0.42)+0.34')).text));
-// フィット結果(符号付き係数)の一般式
-import { fitCurve } from '../src/fit.js';
-const mk = (fn, x0, x1, n = 12) => Array.from({ length: n }, (_, i) => { const x = x0 + ((x1 - x0) * i) / (n - 1); return [x, fn(x)]; });
-for (const [name, pts, kind] of [
-  ['line', mk((x) => 200 - 0.04 * x * 3, 0, 400), 'linear'],
-  ['hang', mk((x) => 400 - 40 * Math.cosh((x - 300) / 100), 100, 500), 'catenary'],
-  ['arc', mk((x) => 0.004 * (x - 300) ** 2 + 100, 100, 500), 'parabola'],
-]) {
-  const f = fitCurve(pts, kind); const g = generalize(parseExpr(f.expr));
-  console.log(name, f.kind, '|', f.expr, '=>', g.text, g.coefs.map(([n, v]) => `${n}=${v.toFixed(2)}`).join(' '));
-}

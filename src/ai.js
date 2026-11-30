@@ -1,20 +1,10 @@
 // AI(Claude)の返答を、アプリで使える「関数アイテム」に変換する
-import { parse, compile, classify, rarity, extractFunction, generalize } from './math.js';
-import { fitCurve, sampleCurve } from './fit.js';
+import { classify, rarity, extractFunction, generalize } from './math.js';
 import { fitShape } from './fitgen.js';
 
 /** 式の形ごとの色(y=f(x) は式の中身で決める) */
 const FORM_COLOR = { implicit: '#ff9f1c', parametric: '#d94dff' };
 const FORM_EMOJI = { explicit: '〰️', implicit: '⭕', parametric: '🌀' };
-
-/** 汎用フィットが失敗したときの予備(従来の放物線・カテナリーなど) */
-const KIND = {
-  linear: { type: '一次関数', emoji: '📏', color: '#7a5cff', rarity: 1 },
-  parabola: { type: '二次関数(放物線)', emoji: '🪃', color: '#ff4d8d', rarity: 2 },
-  catenary: { type: 'カテナリー曲線', emoji: '🪢', color: '#35c98a', rarity: 5 },
-  sine: { type: '三角関数(サイン波)', emoji: '🌊', color: '#3ec6ff', rarity: 3 },
-  exponential: { type: '指数関数', emoji: '🚀', color: '#ff7a3d', rarity: 3 },
-};
 
 // 合言葉: ?key=... で開いたら保存し、URLからは消す(本番のAPI利用制限用)
 const KEY_STORE = 'fc-app-key';
@@ -75,32 +65,21 @@ export function buildItems(items, fw, fh) {
 
       if (it.mode === 'shape') {
         pts = (it.points || []).filter(isPt).map(([x, y]) => [clamp01(x) * fw, clamp01(y) * fh]);
+        // 式の形はAIのものを正とし、パラメータの値だけを点列に合わせる。合わなければ出さない
         const g = it.form ? fitShape(it, pts) : null;
-        if (g) {
-          // AIの式にパラメータを合わせられた
-          const form = g.curve.form;
-          const color = FORM_COLOR[form] || classify(g.ast).color;
-          const emoji = Array.from(String(it.emoji || '')).slice(0, 2).join('') || FORM_EMOJI[form];
-          const type = String(it.type || '').slice(0, 24) || '曲線';
-          det = { key: `${form}:${name}`, lhs: 'y', expr: g.formula, ast: g.ast };
-          meta = {
-            type, emoji, color, name, desc, fit: true,
-            rarity: Math.min(5, rarity(g.ast) + (form === 'explicit' ? 0 : 1)),
-            formula: g.formula, coefs: g.params, curve: g.curve,
-          };
-          paths = g.paths;
-          r2 = 1 - g.rmsd;
-        } else {
-          // 予備: 従来の決まった形(直線・放物線・カテナリーなど)で当てはめる
-          const fit = fitCurve(pts);
-          if (!fit || fit.r2 < 0.6) continue;
-          const ast = parse(fit.expr);
-          const k = KIND[fit.kind];
-          det = { key: `${fit.kind}:${name}`, lhs: 'y', expr: fit.expr, ast };
-          meta = { ...k, name, desc, rarity: k.rarity, fit: true };
-          paths = [sampleCurve(compile(ast), fit.tf, fit.xr)];
-          r2 = fit.r2;
-        }
+        if (!g) continue;
+        const form = g.curve.form;
+        const color = FORM_COLOR[form] || classify(g.ast).color;
+        const emoji = Array.from(String(it.emoji || '')).slice(0, 2).join('') || FORM_EMOJI[form];
+        const type = String(it.type || '').slice(0, 24) || '曲線';
+        det = { key: `${form}:${name}`, lhs: 'y', expr: g.formula, ast: g.ast };
+        meta = {
+          type, emoji, color, name, desc, fit: true,
+          rarity: Math.min(5, rarity(g.ast) + (form === 'explicit' ? 0 : 1)),
+          formula: g.formula, coefs: g.params, curve: g.curve,
+        };
+        paths = g.paths;
+        r2 = 1 - g.rmsd;
       } else {
         const d = extractFunction(String(it.expr || ''));
         if (!d) continue;
